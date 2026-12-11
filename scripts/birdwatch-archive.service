@@ -1,0 +1,19 @@
+[Unit]
+Description=Birdwatch Capture Archive & Training Lab (read-only vs live capture)
+Documentation=file://%h/birdwatch/docs/HEADLESS_HOWTO.md
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/birdwatch
+Environment=PATH=%h/.local/bin:/usr/bin
+# Lightweight — no Kinect, no models at startup
+ExecStart=%h/birdwatch/.venv/bin/birdwatch-archive --host 0.0.0.0 --port 8788
+Restart=on-failure
+RestartSec=5
+Nice=10
+MemoryMax=1G
+CPUQuota=100%
+
+[Install]
+WantedBy=default.target

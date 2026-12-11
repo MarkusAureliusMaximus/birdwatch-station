@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Birdwatch Station
+Comment=Start/restart the hummingbird watcher and open the dashboard
+Exec=bash -c '"$HOME/birdwatch/scripts/start_birdwatch.sh"; sleep 2; xdg-open "http://127.0.0.1:8787/" || true'
+Icon=camera-web
+Terminal=true
+Categories=Utility;Science;
+StartupNotify=true

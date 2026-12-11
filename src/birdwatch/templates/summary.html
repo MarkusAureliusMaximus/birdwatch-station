@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0e1410" />
+  <title>{{ station }} · Daily summary</title>
+  <link rel="stylesheet" href="/static/dashboard.css?v=19" />
+  <link rel="stylesheet" href="/static/summary.css?v=5" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="dot on"></span>
+      <div>
+        <h1>{{ station }} · Summary</h1>
+        <div class="sub">Daily stats · seen / heard · species</div>
+      </div>
+      <span class="badge" id="dayBadge">—</span>
+    </div>
+    <nav class="nav">
+      <a href="/">Clips</a>
+      <a href="/lite">Lite</a>
+      <a href="/spectrograms">Spectrograms</a>
+      <a class="active" href="/summary">Summary</a>
+      <a href="/train">Training</a>
+      <a href="/audio" class="nav-secondary">Mics</a>
+    </nav>
+    <div class="actions">
+      <button type="button" id="btnPrev" class="ghost">← Prev</button>
+      <input type="date" id="dayPick" />
+      <button type="button" id="btnNext" class="ghost">Next →</button>
+      <button type="button" id="btnToday">Today</button>
+      <button type="button" id="btnRefresh" class="ghost">Refresh</button>
+    </div>
+  </header>
+
+  <main class="summary-layout">
+    <section class="sum-cards" id="totCards">
+      <div class="sum-card"><span class="k">Events</span><strong id="tEvents">—</strong></div>
+      <div class="sum-card"><span class="k">Named species</span><strong id="tSpecies">—</strong></div>
+      <div class="sum-card sum-seen"><span class="k">Seen (camera)</span><strong id="tSeen">—</strong>
+        <a class="sum-jump" id="linkSeen" href="/?kind=seen">Open in Clips →</a></div>
+      <div class="sum-card sum-heard"><span class="k">Heard only</span><strong id="tHeard">—</strong>
+        <a class="sum-jump" id="linkHeard" href="/?kind=heard">Open in Clips →</a></div>
+      <div class="sum-card"><span class="k">Video files</span><strong id="tVideo">—</strong></div>
+      <div class="sum-card"><span class="k">A/V synced</span><strong id="tAv">—</strong></div>
+      <div class="sum-card"><span class="k">Day · Night</span><strong id="tDayNight">—</strong></div>
+      <div class="sum-card"><span class="k">Peak hour</span><strong id="tPeak">—</strong></div>
+    </section>
+
+    <section class="sum-panel catalog-strip">
+      <div class="cat-head">
+        <h2>All-time catalog</h2>
+        <span class="hint" id="catMeta">SQLite index + species folders</span>
+      </div>
+      <div class="sum-cards cat-cards" id="catCards">
+        <div class="sum-card"><span class="k">Indexed events</span><strong id="cTotal">—</strong></div>
+        <div class="sum-card"><span class="k">Named species</span><strong id="cSpecies">—</strong></div>
+        <div class="sum-card"><span class="k">Days covered</span><strong id="cDays">—</strong></div>
+        <div class="sum-card"><span class="k">Today</span><strong id="cToday">—</strong></div>
+      </div>
+      <div class="trend-bars" id="trendBars" title="Events per day"></div>
+      <div class="top-species-chips" id="topSpecies"></div>
+    </section>
+
+    <section class="sum-panel">
+      <div class="cat-head">
+        <h2>Species this day</h2>
+        <input type="search" id="spSearch" placeholder="Filter species…" class="sp-search" />
+      </div>
+      <div class="table-wrap">
+        <table class="sum-table" id="spTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Species</th>
+              <th>Count</th>
+              <th>Max conf</th>
+              <th>Avg conf</th>
+              <th>First</th>
+              <th>Last</th>
+            </tr>
+          </thead>
+          <tbody id="spBody">
+            <tr><td colspan="7" class="empty">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sum-panel">
+      <h2>Activity by hour</h2>
+      <div class="hour-bars" id="hourBars"></div>
+      <p class="hint">Bars = logged events each local hour. Hover for top species.</p>
+    </section>
+
+    <section class="sum-panel">
+      <div class="cat-head">
+        <h2>Top detections</h2>
+        <a class="sum-jump" href="/">Browse all clips →</a>
+      </div>
+      <div class="top-list" id="topList"></div>
+    </section>
+
+    <section class="sum-panel">
+      <h2>Library folders</h2>
+      <p class="hint">Clips are symlinked (no extra disk) under:</p>
+      <ul class="lib-paths">
+        <li><code>data/library/by_species/&lt;Species&gt;/</code></li>
+        <li><code>data/library/by_date/YYYY-MM-DD/&lt;Species&gt;/</code></li>
+        <li>Database: <code>data/catalog.db</code></li>
+      </ul>
+    </section>
+  </main>
+
+  <nav class="mobile-nav" aria-label="Mobile">
+    <a href="/"><span class="ico">◎</span>Clips</a>
+    <a class="active" href="/summary"><span class="ico">▤</span>Stats</a>
+    <a href="/train"><span class="ico">★</span>Train</a>
+    <a href="/audio"><span class="ico">♬</span>Mics</a>
+  </nav>
+  <script src="/static/summary.js?v=5"></script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ station }} · Training lab</title>
+  <link rel="stylesheet" href="/static/dashboard.css" />
+  <link rel="stylesheet" href="/static/train.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="dot on"></span>
+      <div>
+        <h1>{{ station }} · Training</h1>
+        <div class="sub">Tag clips for local model learning · care vs ignore</div>
+      </div>
+    </div>
+    <div class="stats" id="counts">
+      <span data-k="care">care 0</span>
+      <span data-k="ignore">ignore 0</span>
+      <span data-k="unlabeled">unlabeled 0</span>
+    </div>
+    <nav class="nav">
+      <a href="/">Live</a>
+      <a href="/audio">Mics</a>
+      <a href="/spectrograms">Spectrograms</a>
+      <a href="/summary">Summary</a>
+      <a class="active" href="/train">Training</a>
+    </nav>
+    <div class="actions">
+      <button id="btnExport" class="ghost">Export JSON</button>
+      <button id="btnRefresh">Refresh queue</button>
+    </div>
+  </header>
+
+  <main class="train-layout">
+    <section class="queue-panel">
+      <div class="panel-head">
+        <h2>Untagged / recent captures</h2>
+        <div class="filters">
+          <button class="chip active" data-q="">All new</button>
+          <button class="chip" data-q="audio">Audio</button>
+          <button class="chip" data-q="video">Video</button>
+          <button class="chip" data-q="night">Night</button>
+        </div>
+      </div>
+      <div id="queue" class="queue"></div>
+    </section>
+
+    <section class="work-panel">
+      <div id="emptyWork" class="empty">Select a capture to tag.</div>
+      <div id="work" class="work hidden">
+        <div class="preview" id="preview"></div>
+        <div class="form">
+          <label>Care about this?
+            <div class="care-row">
+              <button type="button" class="care yes" data-care="true">✓ Care (train positive)</button>
+              <button type="button" class="care no" data-care="false">✗ Ignore (negative / noise)</button>
+            </div>
+          </label>
+          <label>Species / ID
+            <input id="species" placeholder="e.g. Anna's Hummingbird, raccoon, car" />
+          </label>
+          <label>Tags (comma-separated)
+            <input id="tags" placeholder="feeder, wing-hum, dog, wind, false-positive" />
+          </label>
+          <label>Notes
+            <textarea id="notes" rows="3" placeholder="Why care / ignore? Context for future training."></textarea>
+          </label>
+          <div class="form-actions">
+            <button id="btnSave">Save annotation</button>
+            <button id="btnSkip" class="ghost">Skip</button>
+          </div>
+          <pre id="metaDump" class="dump"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="mobile-nav" aria-label="Mobile">
+    <a href="/"><span class="ico">◎</span>Clips</a>
+    <a href="/summary"><span class="ico">▤</span>Stats</a>
+    <a class="active" href="/train"><span class="ico">★</span>Train</a>
+    <a href="/audio"><span class="ico">♬</span>Mics</a>
+  </nav>
+  <script src="/static/train.js"></script>
+</body>
+</html>

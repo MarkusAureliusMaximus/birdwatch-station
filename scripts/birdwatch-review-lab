@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Launch the local desktop Review Lab (no web server).
+set -euo pipefail
+ROOT="${BIRDWATCH_ROOT:-$HOME/birdwatch}"
+BIN="$ROOT/tools/review_lab/target/release/birdwatch-review-lab"
+if [[ ! -x "$BIN" ]]; then
+  echo "Building review lab (first time)…"
+  # shellcheck disable=SC1091
+  source "$HOME/.cargo/env" 2>/dev/null || true
+  (cd "$ROOT/tools/review_lab" && cargo build --release)
+fi
+exec "$BIN" --root "$ROOT" "$@"

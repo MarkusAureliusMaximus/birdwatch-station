@@ -1,0 +1,14 @@
+[Unit]
+Description=Run birdwatch health watchdog every 3 minutes
+Documentation=file://%h/birdwatch/docs/HEADLESS_HOWTO.md
+
+[Timer]
+# First check a few minutes after login/boot, then every 3 min
+OnBootSec=3min
+OnUnitActiveSec=3min
+AccuracySec=30s
+Persistent=true
+Unit=birdwatch-watchdog.service
+
+[Install]
+WantedBy=timers.target

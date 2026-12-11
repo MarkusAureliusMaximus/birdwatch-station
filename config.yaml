@@ -1,0 +1,268 @@
+# Birdwatch station — quality, FPS, night IR, high-frequency audio
+
+station:
+  name: "minicomp-hummingbird"
+  timezone: "America/Los_Angeles"
+
+paths:
+  data_root: "data"
+  recordings: "data/recordings"
+  clips: "data/clips"
+  detections: "data/detections"
+  logs: "logs"
+  models: "models"
+
+buffers:
+  audio:
+    duration_sec: 120
+    # Kinect v2 ADC is ~16 kHz native. 48 kHz is the best practical capture rate
+    # (Nyquist 24 kHz). True 50–60 kHz content needs a USB ultrasonic mic (not Kinect).
+    sample_rate: 48000
+    channels: 4
+    dtype: "int32"
+    device: "auto"
+    # Front 3.5 mm jack (Realtek ALC3234). Native 44.1–192 kHz stereo — useful
+    # band ~20 kHz vs Kinect's hard 16 kHz / 8 kHz Nyquist. 48 kHz is enough;
+    # 96 kHz only adds ADC noise, not bird harmonics.
+    external:
+      enabled: true
+      device: "plughw:0,0"
+      sample_rate: 48000
+      channels: 2
+      input_source: "Headphone Mic"   # front pink jack on this OptiPlex 3070
+      capture_pct: 55
+      boost: 2
+      duration_sec: 90
+      events: true
+      # Both mics trigger; analog is not allowed to silence the Kinect array
+      exclusive: false
+      # Broadband hiss guard (finalize still drops flat static)
+      event_rms_min: 0.0024
+      floor_mult: 5.5
+      # Chip / hummer trigger — 2–10 kHz envelope, not raw RMS
+      band_lo_hz: 2000
+      band_hi_hz: 10000
+      band_rms_min: 0.00040
+      band_floor_mult: 2.6
+  video:
+    # Ring sized for max visit + pre-roll (multi-viewer hosts: keep under ~3–4G peak)
+    # pre 3s + up to ~18s watch + slack — shorter ring = less RAM thrash
+    duration_sec: 24
+    # Shared-memory path targets full Kinect color rate (ring denser capped in code)
+    target_fps: 30
+    width: 1920
+    height: 1080
+    enable_depth: true
+    # Day stream mode (color = correct feeder RGB). Night auto-switches to pure IR
+    # when vision.night_ir.enabled is true (see station schedule).
+    stream_mode: "color"   # day: color | ir  (night forces ir when night_ir.enabled)
+    depth_width: 512
+    depth_height: 424
+
+night_audio:
+  enabled: true
+  # Soft wall-clock window — refined by light_sensing (auto IR↔RGB from brightness).
+  start_hour: 20
+  end_hour: 6
+  # OFF by default: do NOT dump the whole night to disk.
+  # Only short event "blips" (pre/post roll around sound) are saved.
+  continuous_archive: false
+  archive_chunk_minutes: 15   # only used if continuous_archive: true
+  # Outdoor Kinect is very quiet (~1e-4 ambient). 0.006 was too high → zero night blips.
+  # Adaptive floor also applies in code; this is the base sensitivity for night 1.
+  event_rms_threshold: 0.00040
+  min_event_sec: 0.20
+  max_event_sec: 30.0
+  pre_roll_sec: 2.0
+  post_roll_sec: 3.0
+  save_spectrogram: true
+  # High-resolution spectrogram footprint (n_fft 4096 @ 48 kHz ≈ 11.7 Hz bins)
+  spectrogram_n_fft: 4096
+  spectrogram_hop: 256
+  spec_fmin: 80
+  # Full Nyquist at 48 kHz (~24 kHz). null = auto to sample_rate/2
+  spec_fmax: 24000
+  spec_noise_percentile: 16
+  spec_signal_percentile: 99.7
+  spec_floor_margin_db: 4
+  spec_highpass_hz: 80
+  spectrogram_dpi: 200
+  spec_dual_panel: true
+  spec_bird_fmin: 1200
+  spec_bird_fmax: 14000
+  # Auto day/night from scene brightness so early sunrise → RGB before 06:00
+  light_sensing:
+    enabled: true
+    day_brightness: 40      # mean gray 0–255 sustained → switch to RGB
+    night_brightness: 18    # sustained → switch to IR
+    hold_sec: 40            # seconds above/below thr before switching
+    # RGB light probe while on IR (dawn/dusk edges only — not mid forced night).
+    # ~20 min so we catch real dawn without thrashing IR↔color.
+    probe_interval_sec: 1200
+    probe_duration_sec: 2.5
+    force_day_start: 10     # always RGB 10:00–16:00
+    force_day_end: 16
+    force_night_start: 21   # always IR 21:00–05:00 (safety — was 22)
+    force_night_end: 5
+    # Stale daytime brightness must not force RGB after sunset (overnight IR bug)
+    max_brightness_age_sec: 180
+
+audio_events:
+  enabled: true
+  # Day keeps bird-filtered clips; outdoor Kinect is quiet — catch crows/soft calls
+  day_birds_only: false
+  # wildlife = birds + non-dog animals + unknown (dog/speech/cough still rejected)
+  day_keep: "wildlife"
+  # Quieter outdoor Kinect — catch soft hummer/crow without drowning in noise
+  day_rms_threshold: 0.00022
+  # Named BirdNET species only (day). With Silverdale lat/lon, 0.38 catches
+  # quieter feeder birds without reopening the spectral flood.
+  bird_confidence: 0.38
+  # OFF: never save spectral-only "bird-call" by day (dog/door flood stop)
+  allow_spectral_day: false
+  # YAMNet (local TFLite in models/) rejects dog/door/speech/engine
+  yamnet_enabled: true
+  # Hard dog/door only; keep moderate so outdoor noise does not wipe birds
+  yamnet_reject_thr: 0.30
+  # Feeder location: Silverdale, Washington (Kitsap Peninsula, PNW)
+  # BirdNET uses this for a regional species list (far fewer exotic false IDs).
+  lat: 47.66
+  lon: -122.68
+  # Full video only when camera also saw a bird (heard-only = audio tiles)
+  sync_video: true
+  video_only_when_seen: true
+  seen_window_sec: 15
+  # Auto-move human/car/bell/etc. into data/shelf/nonbirds (hidden from bird gallery)
+  shelf_nonbirds: true
+  # Extra-limital BirdNET/Perch names → review/exotic (Silverdale allow-list + range model)
+  pnw_filter: true
+  range_thr: 0.03
+  # Analog unknowns (no ID) only kept if Kinect also heard it, or at night
+  unknown_requires_both: true
+
+vision:
+  enabled: true
+  detect_every_n_frames: 1
+  model_path: "models/yolov8n.onnx"
+  # ROI crops make lower conf safe; full lawn is ignored most of the time
+  confidence: 0.24
+  motion_enabled: true
+  show_motion_boxes: true
+  motion_min_area: 280
+  # One hanging red feeder on the porch (right). Do NOT include the lawn —
+  # there is no backdrop board, so lawn tiles drown YOLO and clip-storm motion.
+  # box = [x, y, w, h] as fractions of full frame (y=0 is TOP of image).
+  feeder_rois:
+    enabled: true
+    full_frame_every: 24
+    min_input_side: 480
+    draw_on_hud: true
+    zones:
+      - name: feeder_ports
+        box: [0.48, 0.04, 0.34, 0.66]   # bottle + saucer + hover
+      - name: feeder_approach
+        box: [0.40, 0.22, 0.16, 0.42]   # under-porch approach left of post
+  night_ir:
+    enabled: true
+    record_all_motion: true
+    motion_min_area: 900
+    min_presence_sec: 1.6
+    zoom_on_motion: true
+  auto_zoom:
+    enabled: true
+    margin: 0.70
+    min_box_side: 20
+    ema_alpha: 0.42
+    bird_only: true
+    min_confidence: 0.22
+    max_box_frac: 0.28
+    live_side: 640           # HUD / Wi‑Fi
+    export_side: 960         # gallery portraits from native 1080p crop
+  clip:
+    pre_roll_sec: 3.0
+    # Base post after last sighting; extended while bird stays in frame
+    post_roll_sec: 6.0
+    max_visit_sec: 12.0      # hard cap — long visits thrash Wi‑Fi dashboard
+    extend_sec: 3.0          # each re-detect while armed adds this
+    zoom_gallery_count: 4    # best zoom stills per visit
+    save_stills: true
+    codec: "mp4v"
+    zoom_jpeg_quality: 98
+    still_jpeg_quality: 95
+    portrait_side: 1920      # decode a few full-res frames for hummer stills
+    portrait_frames: 4
+  shade_enhance: true
+  hummingbird_mode: true
+  max_inference_ms: 110
+  arm_on_feeder_motion: false
+  min_presence_sec: 0.18
+  zone_cooldown_sec: 12.0
+  roi_presence_conf: 0.24
+  # Kinect v2 depth: HUD only by day (GL+depth segfaults; solo depth armed empty sips)
+  depth:
+    enabled: true
+    day: false
+    min_mm: 700
+    max_mm: 1600
+    closer_min_mm: 25
+    closer_max_mm: 220
+    min_area: 8
+    max_area: 380
+    arm: false
+    draw_on_hud: true
+  # Logitech C922 Pro Stream (046d:0883) — feeder close-up.
+  # Hanging upside down for now. Dashboard can nudge 160/170/190/200 live.
+  # Continuous AF is OFF: we lock focus on the sip ROI so incoming birds are sharp.
+  closeup:
+    enabled: true
+    device: "auto"
+    match: "Pro Stream|C922|C920|C930|046d:0883"
+    width: 1920
+    height: 1080
+    fps: 30
+    fourcc: "MJPG"
+    rotate: 180
+    flip_h: false
+    flip_v: false
+    ring_sec: 36
+    ring_fps: 15
+    jpeg_quality: 90
+    live_max_w: 960
+    live_quality: 70
+    autofocus: false
+    focus_lock: true
+    # Grey saucer / sip plane (not the bottle, which is farther). Retune after you aim it.
+    focus_roi: [0.00, 0.18, 0.40, 0.42]
+    detect: true
+    detect_every_sec: 0.45
+    detect_every_sec_hot: 0.14
+    confidence: 0.20
+    hunt_on_bird: true
+    power_line_hz: 60
+    attach_stills: true
+    stills_count: 3
+    record_video: true
+    video_fps: 15
+    video_max_sec: 12
+    video_crf: 18
+
+review:
+  host: "0.0.0.0"   # all interfaces — any device on the home LAN
+  port: 8787
+  page_size: 12
+  # Snapshot-first monitoring (Frigate-style). MJPEG is optional / heavy on Wi‑Fi.
+  prefer_mjpeg: false
+  mjpeg_fps: 4
+  live_snapshot_ms: 800
+  # Home streaming: leave access_token empty for open LAN.
+  # For a future external link (Cloudflare Tunnel / Tailscale / reverse proxy):
+  #   access_token: "long-random-secret"
+  #   lan_open: true          # phones on Wi‑Fi still work without token
+  #   public_base_url: "https://your-tunnel.example"
+  access_token: ""
+  lan_open: true
+  public_base_url: ""
+
+logging:
+  level: "INFO"
+  file: "logs/birdwatch.log"

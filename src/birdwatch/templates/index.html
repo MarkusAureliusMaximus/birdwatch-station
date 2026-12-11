@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0e1410" />
+  <title>{{ station }} · Birdwatch</title>
+  <link rel="stylesheet" href="/static/dashboard.css?v=26" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="dot" id="liveDot"></span>
+      <div>
+        <h1>{{ station }}</h1>
+        <div class="sub" id="accessHint">LAN dashboard · clips &amp; IDs</div>
+      </div>
+      <span class="badge" id="modeBadge">—</span>
+    </div>
+    <div class="stats" id="stats">
+      <span data-k="fps">fps —</span>
+      <span data-k="closeup">close-up —</span>
+      <span data-k="thermal">°C —</span>
+      <span data-k="presence">presence —</span>
+      <span data-k="bird">bird AI —</span>
+      <span data-k="mem">mem —</span>
+      <span data-k="buf">buffers —</span>
+      <span data-k="mic">mic —</span>
+    </div>
+    <nav class="nav">
+      <a class="active" href="/">Clips</a>
+      <a href="/lite">Lite</a>
+      <a href="/spectrograms">Spectrograms</a>
+      <a href="/summary">Summary</a>
+      <a href="/train">Training</a>
+      <a id="archiveLink" href="http://10.0.0.85:8788/" title="Full capture archive on this LAN">Archive</a>
+      <a href="/audio" class="nav-secondary">Mics</a>
+    </nav>
+    <div class="actions">
+      <button id="btnClip" title="Clip last 10s audio (+ video if buffered)">Clip 10s</button>
+      <button id="btnRefresh" class="ghost">Refresh</button>
+    </div>
+  </header>
+
+  <main class="layout layout-review">
+    <section class="gallery-panel order-first">
+      <div class="panel-head">
+        <h2>Review <small id="galCount"></small></h2>
+        <div class="day-tools">
+          <button type="button" class="ghost" id="btnDayPrev" title="Previous day">←</button>
+          <input type="date" id="dayPick" title="Review a full day (paged)" />
+          <button type="button" class="ghost" id="btnDayNext" title="Next day">→</button>
+          <button type="button" class="ghost" id="btnDayToday">Today</button>
+        </div>
+      </div>
+      <div class="filters" role="tablist" aria-label="Capture filters">
+        <button class="chip active" data-kind="seen" title="Camera saw a bird (Kinect or close-up)">Seen</button>
+        <button class="chip" data-kind="hummingbirds" title="Anna's, Rufous, and unidentified hummers">Hummers</button>
+        <button class="chip" data-kind="heard" title="Audio only — no video file">Heard</button>
+        <button class="chip" data-kind="birds" title="Named local bird IDs only">Birds</button>
+        <button class="chip" data-kind="" title="Named IDs + visits (hides sip/hiss/exotic)">All</button>
+        <button class="chip" data-kind="av" title="Synced audio + video">A/V</button>
+        <button class="chip" data-kind="night" title="Night / IR">Night</button>
+        <button class="chip" data-kind="review" title="Sips, unknowns, extra-limital IDs">Review</button>
+        <button class="chip" data-kind="shelved" title="Non-birds shelf">Shelf</button>
+      </div>
+      <div class="media-stats" id="mediaStats" hidden></div>
+      <div class="visitor-strip" id="visitorStrip" hidden></div>
+      <div id="gallery" class="gallery"></div>
+      <div class="pager" id="pager">
+        <button type="button" class="ghost" id="btnPagePrev" disabled>← Prev</button>
+        <span id="pageLabel">Page 1</span>
+        <button type="button" class="ghost" id="btnPageNext" disabled>Next →</button>
+      </div>
+      <details class="event-feed" id="eventFeed">
+        <summary>Recent events log (tap to load)</summary>
+        <div id="eventList"><span class="empty">closed — open to load</span></div>
+      </details>
+    </section>
+
+    <section class="live-panel">
+      <div class="panel-head">
+        <h2>Live camera</h2>
+        <div class="live-controls">
+          <label class="toggle" title="JPEG snapshots (default, light)"><input type="checkbox" id="liteMode" checked /> light</label>
+          <label class="toggle"><input type="checkbox" id="annotated" checked /> boxes</label>
+          <label class="toggle" title="Only when a bird is tracked"><input type="checkbox" id="showZoom" /> zoom</label>
+          <label class="toggle" title="Camera glance uses bandwidth"><input type="checkbox" id="showLive" checked /> live</label>
+        </div>
+      </div>
+      <div class="live-cams">
+        <div class="live-wrap">
+          <div class="cam-label">Kinect · wide</div>
+          <img id="live" alt="Live Kinect snapshot" decoding="async" />
+          <div class="live-meta" id="liveMeta">connecting…</div>
+        </div>
+        <div class="live-wrap" id="closeupWrap" hidden>
+          <div class="cam-label">Close-up · Logitech</div>
+          <img id="closeup" alt="Close-up camera" decoding="async" />
+          <div class="live-meta" id="closeupMeta">waiting…</div>
+        </div>
+        <details class="closeup-tools" id="closeupTools" hidden>
+          <summary id="closeupFocusMeta">close-up setup</summary>
+          <div class="closeup-row">
+            <span class="closeup-k">tilt</span>
+            <button type="button" class="ghost rot-btn" data-rot="160">160°</button>
+            <button type="button" class="ghost rot-btn" data-rot="170">170°</button>
+            <button type="button" class="ghost rot-btn" data-rot="180">180°</button>
+            <button type="button" class="ghost rot-btn" data-rot="190">190°</button>
+            <button type="button" class="ghost rot-btn" data-rot="200">200°</button>
+          </div>
+          <div class="closeup-row">
+            <button type="button" class="ghost" id="btnFocusCal" title="Sweep focus on the sip box">Calibrate focus</button>
+          </div>
+          <div class="closeup-portrait" id="closeupPortraitWrap" hidden>
+            <img id="closeupPortrait" alt="Close-up bird crop" decoding="async" />
+          </div>
+        </details>
+      </div>
+      <div class="zoom-wrap" id="zoomWrap" style="display:none">
+        <h3>Auto-zoom</h3>
+        <img id="zoom" alt="Auto zoom crop" decoding="async" />
+      </div>
+      <details class="policy share-box">
+        <summary>Monitor · LAN</summary>
+        <ul>
+          <li><strong>Default</strong> — slow camera snapshots + recent clips (low Wi‑Fi)</li>
+          <li><strong>Clips</strong> — open a card for video/audio; not loaded until then</li>
+          <li><strong>Mics lab</strong> — optional at <a href="/audio">/audio</a></li>
+        </ul>
+        <p class="share-url" id="shareUrl">—</p>
+        <p class="share-note" id="shareNote">
+          Open this URL on any phone/PC at home.
+        </p>
+        <p class="share-ext" id="shareExt" hidden></p>
+      </details>
+    </section>
+  </main>
+
+  <dialog id="viewer">
+    <div class="viewer-bar">
+      <strong id="viewerTitle">Capture</strong>
+      <div class="viewer-tag" id="viewerTag">
+        <button type="button" class="tag-btn care" data-tag="care" title="Keep this clip">Care</button>
+        <button type="button" class="tag-btn ignore" data-tag="ignore" title="False positive">Ignore</button>
+        <button type="button" class="tag-btn hummer" data-tag="hummer" title="Hummingbird">Hummer</button>
+        <button type="button" class="tag-btn notbird" data-tag="notbird" title="Not a bird">Not a bird</button>
+      </div>
+      <div class="viewer-actions" id="viewerActions"></div>
+      <form method="dialog"><button value="close">Close</button></form>
+    </div>
+    <div id="viewerBody"></div>
+  </dialog>
+
+  <nav class="mobile-nav" aria-label="Mobile">
+    <a class="active" href="/"><span class="ico">◎</span>Clips</a>
+    <a href="/spectrograms"><span class="ico">∿</span>Specs</a>
+    <a href="/summary"><span class="ico">▤</span>Stats</a>
+    <a href="/train"><span class="ico">★</span>Train</a>
+    <a id="archiveLinkMobile" href="http://10.0.0.85:8788/"><span class="ico">▤</span>Archive</a>
+    <a href="/audio"><span class="ico">♬</span>Mics</a>
+  </nav>
+
+  <script>
+    // Light monitoring dashboard (Frigate-style):
+    //  - JPEG snapshots by default (not continuous MJPEG)
+    //  - No mic spectrum/listen on this page
+    //  - Gallery paged from catalog (whole day) — small page size keeps RAM/Wi‑Fi light
+    const PAGE_SIZE = {{ page_size | default(12) }};
+    const LITE_DEFAULT = {{ 'true' if lite_default else 'false' }};
+    const PREFER_MJPEG = {{ 'true' if prefer_mjpeg else 'false' }};
+    const MJPEG_FPS = {{ mjpeg_fps | default(4) }};
+    const SNAP_MS = {{ live_snapshot_ms | default(800) }};
+    (function wireArchiveLinks() {
+      const href = `${location.protocol}//${location.hostname}:8788/`;
+      ["archiveLink", "archiveLinkMobile"].forEach((id) => {
+        const a = document.getElementById(id);
+        if (a) a.href = href;
+      });
+    })();
+    let kind = "seen";
+    let galQuery = "";
+    let galOffset = 0;
+    let galTotal = 0;
+    let galPages = 1;
+    let galPage = 1;
+    let dayFilter = ""; // YYYY-MM-DD or "" for default catalog today/live
+    let lastStatus = null;
+    let liveBusy = false;
+    let liveMode = "poll"; // poll (default) | mjpeg (opt-in)
+    let liveFail = 0;
+    let lastLiveOk = 0;
+    let hasPresence = false;
+    // Default light=true unless user explicitly turned it off
+    let lite = localStorage.getItem("bw_lite") === "0"
+      ? false
+      : (LITE_DEFAULT || localStorage.getItem("bw_lite") === "1" || true);
+
+    function intervals() {
+      // Presence: snappier live glance. Idle: very light.
+      const liveIdle = lite ? Math.max(SNAP_MS, 1000) : Math.max(SNAP_MS, 800);
+      const liveBusyMs = lite ? 500 : 400;
+      return {
+        live: hasPresence ? liveBusyMs : liveIdle,
+        status: 5000,
+        gallery: 45000,
+        events: 0, // manual only
+        zoom: hasPresence ? 800 : 5000,
+      };
+    }
+
+    const live = document.getElementById("live");
+    const closeupImg = document.getElementById("closeup");
+    const closeupWrap = document.getElementById("closeupWrap");
+    const zoom = document.getElementById("zoom");
+    let closeupOn = false;
+    let closeupBusy = false;
+    const annotated = document.getElementById("annotated");
+    const showZoom = document.getElementById("showZoom");
+    const liteMode = document.getElementById("liteMode");
+    const showLive = document.getElementById("showLive");
+    if (liteMode) liteMode.checked = lite;
+
+    function liveUrl(mode) {
+      const q = annotated.checked ? "true" : "false";
+      if (mode === "mjpeg") {
+        const f = lite ? 4 : Math.min(MJPEG_FPS, 8);
+        return `/api/live.mjpeg?annotated=${q}&lite=${lite ? 1 : 0}&fps=${f}&t=${Date.now()}`;
+      }
+      // Server already encodes ~720p/q58 — request modest size for Wi‑Fi
+      const w = lite ? 480 : 720;
+      const qj = lite ? 50 : 58;
+      return `/api/live.jpg?annotated=${q}&lite=${lite ? 1 : 0}&max_w=${w}&quality=${qj}&t=${Date.now()}`;
+    }
+
+    function startMjpeg() {
+      if (showLive && !showLive.checked) return;
+      liveMode = "mjpeg";
+      liveFail = 0;
+      window._mjpegStarted = Date.now();
+      lastLiveOk = Date.now();
+      // Force new stream URL so browsers drop a stuck multipart connection
+      live.removeAttribute("src");
+      live.src = liveUrl("mjpeg");
+      document.getElementById("liveMeta").textContent =
+        new Date().toLocaleTimeString() + " · MJPEG live " + (lite ? "(lite)" : "");
+      document.getElementById("liveDot").classList.add("on");
+    }
+
+    function startLive() {
+      if (showLive && !showLive.checked) {
+        live.removeAttribute("src");
+        document.getElementById("liveMeta").textContent = "live cam off (saves Wi‑Fi)";
+        return;
+      }
+      // Snapshot-first: continuous MJPEG only if explicitly preferred AND not light mode
+      if (!lite && PREFER_MJPEG) {
+        startMjpeg();
+      } else {
+        liveMode = "poll";
+        tickLivePoll();
+      }
+    }
+
+    live.onload = () => {
+      lastLiveOk = Date.now();
+      liveFail = 0;
+      document.getElementById("liveDot").classList.add("on");
+      if (liveMode === "poll") {
+        document.getElementById("liveMeta").textContent =
+          new Date().toLocaleTimeString() + ` · UI poll · capture see status`;
+      }
+    };
+    live.onerror = () => {
+      liveFail++;
+      document.getElementById("liveDot").classList.remove("on");
+      document.getElementById("liveMeta").textContent =
+        liveFail < 3 ? "reconnecting live feed…" : "live feed retrying…";
+      // Fall back to JPEG poll after MJPEG fails (some proxies break multipart)
+      if (liveMode === "mjpeg" && liveFail >= 2) {
+        liveMode = "poll";
+        document.getElementById("liveMeta").textContent = "live feed · JPEG poll mode";
+      }
+      setTimeout(() => {
+        if (liveMode === "mjpeg") startMjpeg();
+        else tickLivePoll();
+      }, 600);
+    };
+
+    function tickLivePoll() {
+      if (showLive && !showLive.checked) return;
+      if (liveMode !== "poll") return;
+      if (liveBusy) return;
+      liveBusy = true;
+      const img = new Image();
+      img.onload = () => {
+        live.src = img.src;
+        lastLiveOk = Date.now();
+        liveFail = 0;
+        const iv = intervals().live;
+        document.getElementById("liveMeta").textContent =
+          new Date().toLocaleTimeString() +
+          ` · ~${Math.round(1000 / iv)} fps JPEG` +
+          (lite ? " · lite" : "");
+        document.getElementById("liveDot").classList.add("on");
+        liveBusy = false;
+      };
+      img.onerror = () => {
+        liveFail++;
+        document.getElementById("liveMeta").textContent =
+          "no frame — retry " + liveFail;
+        document.getElementById("liveDot").classList.remove("on");
+        liveBusy = false;
+      };
+      img.src = liveUrl("poll");
+    }
+
+    let _lastZoomPoll = 0;
+    function tickZoom() {
+      if (!showZoom.checked) {
+        document.getElementById("zoomWrap").style.display = "none";
+        return;
+      }
+      document.getElementById("zoomWrap").style.display = "";
+      const now = Date.now();
+      if (now - _lastZoomPoll < intervals().zoom) return;
+      _lastZoomPoll = now;
+      const z = new Image();
+      z.onload = () => { zoom.src = z.src; zoom.style.opacity = "1"; };
+      z.onerror = () => { zoom.style.opacity = "0.35"; };
+      z.src = `/api/zoom.jpg?t=${now}`;
+    }
+
+    function tickCloseup() {
+      if (!closeupOn || !closeupImg) return;
+      if (showLive && !showLive.checked) return;
+      if (closeupBusy) return;
+      closeupBusy = true;
+      const img = new Image();
+      img.onload = () => {
+        closeupImg.src = img.src;
+        const meta = document.getElementById("closeupMeta");
+        if (meta) meta.textContent = new Date().toLocaleTimeString() + " · 180° flip";
+        closeupBusy = false;
+      };
+      img.onerror = () => {
+        const meta = document.getElementById("closeupMeta");
+        if (meta) meta.textContent = "no close-up frame";
+        closeupBusy = false;
+      };
+      img.src = `/api/closeup.jpg?t=${Date.now()}`;
+    }
+
+    function tickLive() {
+      if (showLive && !showLive.checked) return;
+      if (liveMode === "mjpeg") {
+        // Only restart when truly stuck — periodic restarts caused lag spikes on Wi‑Fi
+        const stale = lastLiveOk && (Date.now() - lastLiveOk > 8000);
+        if (stale) {
+          window._mjpegStarted = Date.now();
+          startMjpeg();
+        }
+        tickZoom();
+        tickCloseup();
+        tickCloseupPortrait();
+        return;
+      }
+      tickLivePoll();
+      tickZoom();
+      tickCloseup();
+      tickCloseupPortrait();
+    }
+
+    annotated.onchange = () => {
+      if (liveMode === "mjpeg") startMjpeg();
+      else tickLivePoll();
+    };
+    if (liteMode) {
+      liteMode.onchange = () => {
+        lite = liteMode.checked;
+        localStorage.setItem("bw_lite", lite ? "1" : "0");
+        startLive();
+        reschedule();
+      };
+    }
+    if (showLive) {
+      showLive.onchange = () => {
+        if (showLive.checked) startLive();
+        else {
+          live.removeAttribute("src");
+          document.getElementById("liveMeta").textContent = "live cam off";
+          if (closeupImg) closeupImg.removeAttribute("src");
+          const cm = document.getElementById("closeupMeta");
+          if (cm) cm.textContent = "live cam off";
+        }
+      };
+    }
+
+    document.querySelectorAll(".rot-btn").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const deg = Number(b.dataset.rot);
+        try {
+          await fetch(`/api/closeup/rotate?deg=${deg}`, { method: "POST" });
+        } catch (e) { /* ignore */ }
+      });
+    });
+    const btnFocusCal = document.getElementById("btnFocusCal");
+    if (btnFocusCal) {
+      btnFocusCal.onclick = async () => {
+        btnFocusCal.disabled = true;
+        btnFocusCal.textContent = "Calibrating…";
+        try {
+          await fetch("/api/closeup/focus/calibrate", { method: "POST" });
+        } catch (e) { /* ignore */ }
+        setTimeout(() => {
+          btnFocusCal.disabled = false;
+          btnFocusCal.textContent = "Calibrate focus";
+        }, 8000);
+      };
+    }
+
+    function tickCloseupPortrait() {
+      const img = document.getElementById("closeupPortrait");
+      const wrap = document.getElementById("closeupPortraitWrap");
+      if (!img || !wrap || wrap.hidden) return;
+      const z = new Image();
+      z.onload = () => { img.src = z.src; };
+      z.src = `/api/closeup/portrait.jpg?t=${Date.now()}`;
+    }
+
+    // Mic meter/listen removed from main dashboard (use /audio lab if needed).
+
+    async function tickStatus() {
+      try {
+        // Hard timeout so phones never spin forever if the station is busy
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 6000);
+        const r = await fetch("/api/status?lite=1", {
+          cache: "no-store",
+          signal: ctrl.signal,
+        });
+        clearTimeout(to);
+        if (!r.ok) throw new Error("status " + r.status);
+        const s = await r.json();
+        lastStatus = s;
+        const prevPresence = hasPresence;
+        hasPresence = !!s.presence;
+        // Retune live poll rate when bird arrives/leaves
+        if (prevPresence !== hasPresence) reschedule();
+        const set = (k, v) => {
+          const el = document.querySelector(`#stats [data-k="${k}"]`);
+          if (el) el.textContent = v;
+        };
+        const lux = s.light?.brightness != null ? ` · L${s.light.brightness}` : "";
+        set("fps", `cap ${s.video?.fps ?? s.capture_fps ?? "—"}fps · ${s.video?.mode ?? "?"}${lux}`);
+        const cu = s.closeup || {};
+        closeupOn = !!cu.enabled;
+        if (closeupWrap) closeupWrap.hidden = !closeupOn;
+        const tools = document.getElementById("closeupTools");
+        if (tools) tools.hidden = !closeupOn;
+        if (cu.enabled) {
+          const bird = cu.bird ? " · BIRD" : "";
+          set(
+            "closeup",
+            cu.live
+              ? `close-up ${Number(cu.fps || 0).toFixed(0)}fps · f${cu.focus ?? "?"}${bird}`
+              : "close-up starting…"
+          );
+          const fm = document.getElementById("closeupFocusMeta");
+          if (fm) {
+            fm.textContent =
+              `close-up · f${cu.focus ?? "—"} · ${cu.focus_state || "—"}` +
+              (cu.rotate != null ? ` · ${cu.rotate}°` : "") +
+              (cu.bird ? " · bird" : "");
+          }
+          document.querySelectorAll(".rot-btn").forEach((b) => {
+            const r = Number(b.dataset.rot);
+            b.classList.toggle("on", Math.abs((cu.rotate || 180) - r) < 0.6);
+          });
+          const pw = document.getElementById("closeupPortraitWrap");
+          if (pw) pw.hidden = !cu.bird;
+        } else {
+          set("closeup", "close-up off");
+        }
+        set("thermal", s.thermal_c != null ? `${s.thermal_c.toFixed(1)}°C` : "°C —");
+        set("presence", s.presence ? "BIRD" : "idle");
+        set("bird", s.last_bird ? s.last_bird : `AI ${s.bird_backend || s.audio?.bird_backend || "—"}`);
+        const mem = s.memory || {};
+        set(
+          "mem",
+          mem.rss_mb != null
+            ? `${Math.round(mem.rss_mb)}MB${mem.pressure ? "!" : ""}`
+            : "mem —"
+        );
+        set(
+          "buf",
+          `vid ${(s.video?.buffer_sec ?? 0).toFixed?.(0) ?? "—"}s · aud ${(s.audio?.filled_sec ?? 0).toFixed?.(0) ?? "—"}s`
+        );
+        const ext = s.external_audio || s.audio?.external || {};
+        if (ext.enabled) {
+          const rms = ext.rms != null ? Number(ext.rms).toExponential(1) : "—";
+          set("mic", `jack ${ext.live ? "live" : "off"} ${rms}`);
+        } else {
+          set("mic", "jack off");
+        }
+        const badge = document.getElementById("modeBadge");
+        const night = !!(s.night || s.audio?.night || s.night_clock);
+        const stream = s.vision_stream || s.video?.mode || "?";
+        const liveFps = s.live_encode_fps != null ? ` · snap ${s.live_encode_fps}/s` : "";
+        badge.textContent =
+          (night ? `night · ${stream}` : `day · ${stream}`) + liveFps;
+        badge.classList.toggle("night", night);
+        if (s.presence) document.getElementById("liveDot").classList.add("on");
+      } catch (e) {
+        document.getElementById("liveDot").classList.remove("on");
+      }
+    }
+
+    // Prefer /api/file stream URLs (Range-seekable) for house-wide review
+    function mediaUrl(item, key) {
+      return item[key + "_stream"] || item[key + "_url"] || null;
+    }
+    function downloadUrl(item, key) {
+      return item[key + "_download"] || mediaUrl(item, key);
+    }
+    // Browser-safe audio: prefer mp3 → web wav → archive wav
+    function audioPlayUrl(item) {
+      return (
+        item.audio_play_url ||
+        mediaUrl(item, "mp3") ||
+        mediaUrl(item, "wav_web") ||
+        mediaUrl(item, "wav")
+      );
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
+    }
+
+    function speciesLine(item) {
+      const hits = item.bird_hits || [];
+      if (!hits.length) return item.trigger || item.type || "";
+      return hits.slice(0, 2).map(h => `${h.species} ${(h.confidence*100).toFixed(0)}%`).join(" · ");
+    }
+
+    function mediaRole(item) {
+      if (item.media_role) return item.media_role;
+      const hasV = !!(item.video || item.av_mux || mediaUrl(item, "video") || mediaUrl(item, "av_mux"));
+      const hasA = !!(item.wav || item.wav_web || item.mp3 || item.audio_play_url);
+      if (hasV && hasA) return "av";
+      if (hasV) return "video";
+      if (hasA) return "audio";
+      return "still";
+    }
+
+    function roleBadge(role) {
+      const map = {
+        av: ["A/V", "badge-av"],
+        video: ["Video", "badge-video"],
+        audio: ["Audio", "badge-audio"],
+        still: ["Photo", "badge-still"],
+      };
+      const [lab, cls] = map[role] || ["?", "badge-still"];
+      return `<span class="mbadge ${cls}">${lab}</span>`;
+    }
+
+    function card(item) {
+      const el = document.createElement("article");
+      const role = mediaRole(item);
+      el.className = "card role-" + role;
+      if (item.night) el.classList.add("night");
+      if (role === "av") el.classList.add("av");
+      const title = item.label || item.type;
+      const when = (item.created || "").replace("T", " ");
+      let thumb = "";
+      // Prefer close-up bird crop, then Kinect zoom, then still, then spectrogram
+      const cuFace = mediaUrl(item, "closeup") || mediaUrl(item, "zoom");
+      if (role === "audio" && mediaUrl(item, "spectrogram") && !cuFace) {
+        thumb = `<img class="spec" src="${mediaUrl(item, "spectrogram")}" alt="spectrogram" loading="lazy" decoding="async" />`;
+      } else if (cuFace) {
+        thumb = `<img src="${cuFace}" alt="" loading="lazy" decoding="async" />`;
+      } else if (mediaUrl(item, "still")) {
+        thumb = `<img src="${mediaUrl(item, "still")}" alt="" loading="lazy" decoding="async" />`;
+      } else if (mediaUrl(item, "spectrogram")) {
+        thumb = `<img class="spec" src="${mediaUrl(item, "spectrogram")}" alt="spectrogram" loading="lazy" decoding="async" />`;
+      } else {
+        thumb = `<div class="ph">${role === "audio" ? "♪" : (item.type || "?")}</div>`;
+      }
+      const tags = [];
+      if (item.shelved) tags.push("shelf");
+      else if (item.seen_on_camera || item.trigger === "vision_presence" || item.trigger === "night_ir_motion" || item.trigger === "closeup_presence")
+        tags.push("seen");
+      else if (role === "audio") tags.push("heard");
+      if (item.night) tags.push("night");
+      if (item.bird_hits?.length) tags.push("ID");
+      const dur = item.duration_sec != null
+        ? (Number(item.duration_sec).toFixed(1) + "s")
+        : "—";
+      const care = item.training?.care;
+      if (care === true) tags.push("care");
+      if (care === false) tags.push("ignore");
+      el.innerHTML = `
+        <div class="thumb">${thumb}${roleBadge(role)}</div>
+        <div class="meta">
+          <strong title="${esc(title)}">${esc(title)}</strong>
+          <span class="species">${esc(speciesLine(item))}</span>
+          <span>${esc(when)}</span>
+          <span class="card-foot">${esc(dur)} · ${esc(tags.join(" · ") || role)}</span>
+        </div>`;
+      el.addEventListener("click", () => openViewer(item));
+      return el;
+    }
+
+    async function openViewer(item) {
+      const dlg = document.getElementById("viewer");
+      const body = document.getElementById("viewerBody");
+      const actions = document.getElementById("viewerActions");
+      viewerItem = item;
+      document.getElementById("viewerTitle").textContent =
+        `${item.label || item.type} · ${(item.created || "").replace("T", " ")}`;
+      document.querySelectorAll("#viewerTag .tag-btn").forEach((b) => {
+        const t = item.training || {};
+        const on =
+          (b.dataset.tag === "care" && t.care === true && !(t.tags || []).includes("hummingbird")) ||
+          (b.dataset.tag === "ignore" && t.care === false && !(t.tags || []).includes("not-a-bird")) ||
+          (b.dataset.tag === "hummer" && (t.tags || []).includes("hummingbird")) ||
+          (b.dataset.tag === "notbird" && (t.tags || []).includes("not-a-bird"));
+        b.classList.toggle("on", !!on);
+      });
+
+      body.innerHTML = `<p class="empty" id="viewerStatus">Preparing review media (small file with sound)…</p>`;
+      dlg.showModal();
+
+      // Build/refresh browser-safe bundle (480p + mono AAC + web WAV + mp3)
+      let bundle = null;
+      try {
+        const q = new URLSearchParams();
+        if (item.video) q.set("video", item.video);
+        if (item.wav) q.set("audio", item.wav);
+        if (item.video || item.wav) {
+          const r = await fetch("/api/review?" + q.toString(), { cache: "no-store" });
+          if (r.ok) bundle = await r.json();
+        }
+      } catch (e) { /* ignore */ }
+
+      const av =
+        (bundle && bundle.av_mux_stream) ||
+        mediaUrl(item, "av_mux");
+      const mp3 =
+        (bundle && bundle.mp3_stream) ||
+        mediaUrl(item, "mp3");
+      const wav =
+        (bundle && (bundle.wav_web_stream || bundle.audio_play_url)) ||
+        audioPlayUrl(item);
+      // Primary: small MP3 stream (progressive Range) — not full archive WAV
+      const soundUrl = mp3 || wav;
+      const vid = mediaUrl(item, "video");
+      const still = mediaUrl(item, "still");
+      const zoom = mediaUrl(item, "zoom");
+      const zoomVid = mediaUrl(item, "zoom_video") || mediaUrl(item, "zoom_av");
+      const spec = mediaUrl(item, "spectrogram");
+      // Multi still gallery from export (or single zoom)
+      const zoomGal = [];
+      if (Array.isArray(item.zoom_gallery) && item.zoom_gallery.length) {
+        for (const rel of item.zoom_gallery) {
+          const u = rel.startsWith("/") || rel.startsWith("http")
+            ? rel
+            : `/api/file?path=${encodeURIComponent(String(rel).replace(/^data\//, ""))}`;
+          zoomGal.push(u);
+        }
+      } else if (zoom) {
+        zoomGal.push(zoom);
+      }
+      const closeGal = [];
+      if (Array.isArray(item.closeup_gallery) && item.closeup_gallery.length) {
+        for (const rel of item.closeup_gallery) {
+          const u = rel.startsWith("/") || rel.startsWith("http")
+            ? rel
+            : `/api/file?path=${encodeURIComponent(String(rel).replace(/^data\//, ""))}`;
+          closeGal.push(u);
+        }
+      } else if (item.closeup) {
+        const rel = String(item.closeup);
+        closeGal.push(
+          rel.startsWith("/") || rel.startsWith("http")
+            ? rel
+            : `/api/file?path=${encodeURIComponent(rel.replace(/^data\//, ""))}`
+        );
+      }
+
+      const links = [];
+      if (soundUrl) links.push(["🔊 Audio", soundUrl]);
+      if (zoom) links.push(["🔍 Zoom photo", zoom]);
+      if (zoomVid) links.push(["🔍 Zoom video", zoomVid]);
+      if (av) links.push(["Open A/V", av]);
+      if (av) links.push(["Download A/V", (bundle && bundle.av_mux_stream ? bundle.av_mux_stream + "&download=1" : downloadUrl(item, "av_mux"))]);
+      if (soundUrl) links.push(["Download audio", soundUrl + (soundUrl.includes("?") ? "&" : "?") + "download=1"]);
+      if (item.spectrogram) links.push(["Spectrogram", downloadUrl(item, "spectrogram")]);
+      if (item.still) links.push(["Still", downloadUrl(item, "still")]);
+      if (item.closeup) links.push(["Close-up", downloadUrl(item, "closeup") || closeGal[0]]);
+      const cuVid = mediaUrl(item, "closeup_av") || mediaUrl(item, "closeup_video");
+      if (cuVid) links.push(["Close-up video", cuVid]);
+      if (zoom) links.push(["Download zoom", zoom + (zoom.includes("?") ? "&" : "?") + "download=1"]);
+      actions.innerHTML = links.map(([label, href]) =>
+        href ? `<a href="${href}" target="_blank" rel="noopener">${label}</a>` : ""
+      ).join("");
+
+      const role = mediaRole(item);
+      let main = "";
+      main += `<div class="viewer-role-bar">${roleBadge(role)}
+        <span class="viewer-role-hint">${
+          role === "audio"
+            ? "Audio-only capture (heard, not seen)"
+            : role === "av"
+              ? "Synced video + audio"
+              : role === "video"
+                ? "Video clip"
+                : "Still / photo"
+        }</span></div>`;
+      // Close-up C922 first when present — sharper than Kinect.
+      if (cuVid) {
+        main += `
+          <div class="player-box player-video">
+            <h4 class="player-section-title">Close-up video</h4>
+            <video id="revCloseup" playsinline webkit-playsinline preload="metadata"
+              controls controlslist="nodownload"
+              src="${cuVid}"></video>
+          </div>`;
+      }
+      // Camera events: show video first; audio-only: audio first (no empty video shell)
+      if ((av || vid) && role !== "audio") {
+        main += `
+          <div class="player-box player-video">
+            <h4 class="player-section-title">${cuVid ? "Kinect video" : "Video"}</h4>
+            <video id="revVideo" playsinline webkit-playsinline preload="metadata"
+              controls controlslist="nodownload"
+              src="${av || vid}"></video>
+          </div>`;
+      }
+      if (soundUrl) {
+        main += `
+          <div class="player-box player-audio">
+            <h4 class="player-section-title">Audio ${mp3 ? "(MP3)" : "(WAV)"}</h4>
+            <audio id="revAudio" controls preload="metadata" playsinline
+              style="width:100%;min-height:44px" src="${soundUrl}"></audio>
+            <div class="player-bar">
+              <button type="button" class="play-btn" id="btnPlayAV">▶ Play</button>
+              <button type="button" class="ghost" id="btnStopAV">Stop</button>
+              <a class="ghost" href="${soundUrl}" target="_blank" rel="noopener" style="padding:0.4rem 0.7rem;text-decoration:none">Open ↗</a>
+              <a class="ghost" href="${soundUrl}${(soundUrl.includes("?") ? "&" : "?")}download=1" style="padding:0.4rem 0.7rem;text-decoration:none">Download</a>
+              <span class="player-hint" id="playStatus">Stream from station</span>
+            </div>
+          </div>`;
+      } else if (!(av || vid)) {
+        /* no media yet */
+      } else {
+        main += `<div class="player-bar"><button type="button" class="play-btn" id="btnPlayAV">▶ Play video</button>
+          <button type="button" class="ghost" id="btnStopAV">Stop</button>
+          <span class="player-hint" id="playStatus">Video only</span></div>`;
+      }
+      // Zoom gallery under players
+      if (zoomGal.length || zoomVid) {
+        main += `<div class="zoom-gallery-block" style="margin:0.75rem 0">
+          <h4 style="margin:0 0 0.4rem">Photos / zoom (${zoomGal.length || 0})</h4>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0.4rem">
+            ${zoomGal.map((u,i) =>
+              `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="zoom ${i+1}"
+                style="width:100%;height:140px;object-fit:cover;border-radius:8px;background:#000" loading="lazy" /></a>`
+            ).join("")}
+          </div>
+          ${zoomVid ? `<video controls playsinline preload="metadata" src="${zoomVid}"
+            style="width:100%;max-height:320px;margin-top:0.5rem;border-radius:10px;background:#000"></video>` : ""}
+        </div>`;
+      }
+      if (!av && !vid && !soundUrl && still && !zoomGal.length) {
+        main += `<img src="${still}" alt="still" />`;
+      } else if (!av && !vid && !soundUrl && !zoomGal.length && !still) {
+        main += `<p class="empty">No playable media for this event.</p>`;
+      }
+
+      let side = "";
+      if (zoom) {
+        side += `<div class="zoom-hero"><h4>Best zoom</h4><img src="${zoom}" alt="zoom" /></div>`;
+      }
+      if (zoomVid) {
+        side += `<div class="zoom-hero"><h4>Zoom video</h4>
+          <video controls playsinline preload="metadata" src="${zoomVid}"
+            style="width:100%;max-height:280px;border-radius:10px;background:#000"></video></div>`;
+      }
+      if (closeGal.length) {
+        main += `<div class="zoom-gallery-block" style="margin:0.75rem 0">
+          <h4 style="margin:0 0 0.4rem">Close-up (${closeGal.length})</h4>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0.4rem">
+            ${closeGal.map((u,i) =>
+              `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="close-up ${i+1}"
+                style="width:100%;height:160px;object-fit:cover;border-radius:8px;background:#000" loading="lazy" /></a>`
+            ).join("")}
+          </div>
+        </div>`;
+      }
+      if (still) side += `<img src="${still}" alt="still" />`;
+      if (closeGal[0]) {
+        side += `<div class="zoom-hero"><h4>Close-up</h4><img src="${closeGal[0]}" alt="close-up" /></div>`;
+      }
+      if (spec) {
+        side += `<div class="spec-full spec-playwrap">
+          <div class="spec-caption">Spectrogram · full Nyquist + bird band · tap to open full size</div>
+          <div class="spec-stage spec-lightbox-src">
+            <a href="${spec}" target="_blank" rel="noopener" title="Open full-scale spectrogram">
+              <img id="specImg" src="${spec}" alt="spectrogram" />
+            </a>
+            <div id="specCursor" class="spec-cursor" title="playhead"></div>
+          </div>
+        </div>`;
+      }
+      if (item.bird_hits?.length) {
+        side += `<div class="hits"><h4>Species / scores</h4><ul>` +
+          item.bird_hits.map(h =>
+            `<li><strong>${esc(h.species)}</strong> ${(h.confidence*100).toFixed(1)}%` +
+            (h.scientific ? ` <em>${esc(h.scientific)}</em>` : "") +
+            (h.kind ? ` <small>[${esc(h.kind)}]</small>` : "") + `</li>`
+          ).join("") + `</ul></div>`;
+      }
+      side += `<div class="hits"><h4>Meta</h4>
+        <ul>
+          <li>type: ${item.type || "—"}</li>
+          <li>trigger: ${item.trigger || "—"}</li>
+          <li>seen on camera: ${item.seen_on_camera ? "yes" : "no"}${item.video_skipped ? " (" + item.video_skipped + ")" : ""}</li>
+          <li>shelved: ${item.shelved ? ("yes · " + (item.shelf_reason || "")) : "no"}</li>
+          <li>night: ${item.night ? "yes" : "no"}</li>
+          <li>duration: ${(item.duration_sec || 0).toFixed?.(1) || "—"}s</li>
+          <li>rms: ${item.peak_rms != null ? Number(item.peak_rms).toExponential(2) : "—"}</li>
+          <li>sound: ${soundUrl ? (mp3 ? "mp3" : "wav") : "none"}</li>
+          <li>spectrum: 80 Hz–24 kHz (front jack Nyquist)</li>
+        </ul></div>`;
+
+      body.innerHTML = side
+        ? `<div class="viewer-grid"><div>${main}</div><div class="viewer-side">${side}</div></div>`
+        : main;
+
+      const btn = document.getElementById("btnPlayAV");
+      const stop = document.getElementById("btnStopAV");
+      const status = document.getElementById("playStatus");
+      const v = document.getElementById("revVideo");
+      const a = document.getElementById("revAudio");
+      let objectUrl = null;
+
+      /** Direct progressive stream — no full-file fetch (Wi‑Fi friendly). */
+      function armStream() {
+        if (!a || !soundUrl) return false;
+        a.volume = 1.0;
+        a.muted = false;
+        // Absolute URL helps some mobile browsers with Range
+        const abs = soundUrl.startsWith("http")
+          ? soundUrl
+          : (location.origin + soundUrl);
+        if (a.getAttribute("src") !== soundUrl && a.src !== abs) {
+          a.src = soundUrl;
+        }
+        return true;
+      }
+
+      async function playClip() {
+        if (!a || !soundUrl) {
+          if (status) status.textContent = "No audio — try Download";
+          return;
+        }
+        if (btn) btn.disabled = true;
+        if (status) status.textContent = "Starting stream…";
+        try {
+          armStream();
+          // Wait briefly for enough buffer to start (not full file)
+          await new Promise((res) => {
+            let done = false;
+            const finish = () => { if (!done) { done = true; res(); } };
+            a.addEventListener("canplay", finish, { once: true });
+            a.addEventListener("error", finish, { once: true });
+            try { a.load(); } catch (e) {}
+            setTimeout(finish, 1200);
+          });
+          if (v) {
+            v.muted = true;
+            try { v.currentTime = 0; } catch (e) {}
+            // Do not autoplay heavy video over Wi‑Fi unless user started audio
+            v.play().catch(() => {});
+          }
+          try { a.currentTime = 0; } catch (e) {}
+          await a.play();
+          if (status) status.textContent = "Streaming — scrub with audio bar";
+          if (btn) btn.textContent = "▶ Playing";
+          // Playhead + A/V scrub sync (also wired via listeners below)
+          a.ontimeupdate = () => {
+            updatePlayhead();
+            if (v) {
+              if (Math.abs((v.currentTime || 0) - (a.currentTime || 0)) > 0.4) {
+                try { v.currentTime = a.currentTime; } catch (e) {}
+              }
+            }
+          };
+        } catch (err) {
+          if (status) {
+            status.textContent =
+              "Stream blocked — use audio bar ▶, Open ↗, or Download";
+          }
+          if (btn) btn.textContent = "▶ Retry";
+          // Last resort: open in new tab (native player often streams better)
+          try {
+            if (window.matchMedia && window.matchMedia("(max-width: 700px)").matches) {
+              /* leave to user */
+            }
+          } catch (e) {}
+        }
+        if (btn) btn.disabled = false;
+      }
+
+      const cursor = document.getElementById("specCursor");
+      function updatePlayhead() {
+        if (!cursor || !a || !a.duration || !isFinite(a.duration) || a.duration <= 0) return;
+        const pct = Math.min(100, Math.max(0, (a.currentTime / a.duration) * 100));
+        cursor.style.left = pct + "%";
+        cursor.classList.add("on");
+      }
+      function resetPlayhead() {
+        if (cursor) {
+          cursor.style.left = "0%";
+          cursor.classList.remove("on");
+        }
+      }
+
+      if (btn) btn.onclick = playClip;
+      if (stop) {
+        stop.onclick = () => {
+          if (a) { a.pause(); try { a.currentTime = 0; } catch (e) {} }
+          if (v) { v.pause(); try { v.currentTime = 0; } catch (e) {} }
+          if (btn) btn.textContent = "▶ Play clip";
+          if (status) status.textContent = "Stopped";
+          resetPlayhead();
+        };
+      }
+      // Warm decoder with direct URL (no autoplay — user taps Play)
+      if (soundUrl && a) {
+        a.volume = 1.0;
+        // Playhead follows native scrubber / controls, not only ▶ Play clip
+        a.addEventListener("timeupdate", updatePlayhead);
+        a.addEventListener("seeked", updatePlayhead);
+        a.addEventListener("play", () => {
+          if (cursor) cursor.classList.add("on");
+        });
+        a.addEventListener("ended", () => {
+          if (cursor) {
+            cursor.style.left = "100%";
+          }
+          if (btn) btn.textContent = "▶ Play clip";
+          if (status) status.textContent = "Ended";
+        });
+        a.addEventListener("error", () => {
+          if (status) status.textContent = "Decode failed — try Open audio ↗";
+        });
+        a.addEventListener("playing", () => {
+          if (status) status.textContent = "Playing clip audio";
+        });
+      }
+    }
+
+    let viewerItem = null;
+    function trainingKey(item) {
+      return item.training_key || item.av_mux || item.video || item.wav || item.still || item.created || "";
+    }
+    async function tagViewer(kind) {
+      if (!viewerItem) return;
+      const key = trainingKey(viewerItem);
+      if (!key) return;
+      const body = {
+        key,
+        care: kind === "ignore" || kind === "notbird" ? false : true,
+        tags: kind === "hummer" ? ["hummingbird"] : (kind === "notbird" ? ["not-a-bird"] : []),
+        species: kind === "hummer" ? "Hummingbird" : (kind === "notbird" ? "" : (viewerItem.bird_hits?.[0]?.species || "")),
+        kind: kind === "notbird" ? "other" : "bird",
+        notes: kind === "ignore" ? "false positive" : "",
+        media: {
+          wav: viewerItem.wav,
+          video: viewerItem.video,
+          still: viewerItem.still,
+          spectrogram: viewerItem.spectrogram,
+          av_mux: viewerItem.av_mux,
+          label: viewerItem.label,
+          created: viewerItem.created,
+        },
+      };
+      try {
+        const r = await fetch("/api/training/tag", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok) throw new Error("tag failed");
+        viewerItem.training = { care: body.care, species: body.species, tags: body.tags };
+        document.querySelectorAll("#viewerTag .tag-btn").forEach((b) => {
+          b.classList.toggle("on", b.dataset.tag === kind);
+        });
+        const st = document.getElementById("playStatus");
+        if (st) st.textContent = kind === "ignore" || kind === "notbird" ? "Marked ignore" : "Saved tag";
+      } catch (e) {
+        const st = document.getElementById("playStatus");
+        if (st) st.textContent = "Tag failed";
+      }
+    }
+    document.getElementById("viewerTag")?.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-tag]");
+      if (btn) tagViewer(btn.dataset.tag);
+    });
+
+    let galleryItems = [];
+
+    function todayISO() {
+      const d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+    }
+    function shiftDay(iso, delta) {
+      const d = new Date((iso || todayISO()) + "T12:00:00");
+      d.setDate(d.getDate() + delta);
+      return d.toISOString().slice(0, 10);
+    }
+
+    /** Client-side safety net: one tile per shared wav/video path */
+    function dedupeGalleryClient(items) {
+      const out = [];
+      const seen = new Set();
+      for (const it of items) {
+        const keys = [it.wav, it.video, it.av_mux, it.wav_web, it.mp3, it.uid]
+          .filter(Boolean)
+          .map((p) => String(p).replace(/^data\//, ""));
+        let hit = keys.some((k) => seen.has(k));
+        if (hit) {
+          const prev = out.find((x) =>
+            keys.some((k) =>
+              [x.wav, x.video, x.av_mux, x.wav_web, x.mp3, x.uid]
+                .filter(Boolean)
+                .map((p) => String(p).replace(/^data\//, ""))
+                .includes(k)
+            )
+          );
+          if (prev) {
+            for (const k of ["video", "av_mux", "wav", "wav_web", "mp3", "still", "spectrogram", "bird_hits", "media_role"]) {
+              if (it[k] && !prev[k]) prev[k] = it[k];
+            }
+            if (it.type === "av_event") prev.type = "av_event";
+            for (const k of Object.keys(it)) {
+              if (k.endsWith("_stream") || k.endsWith("_url") || k.endsWith("_download")) {
+                if (it[k] && !prev[k]) prev[k] = it[k];
+              }
+            }
+            if (it.audio_play_url && !prev.audio_play_url) prev.audio_play_url = it.audio_play_url;
+          }
+          continue;
+        }
+        keys.forEach((k) => seen.add(k));
+        out.push(it);
+      }
+      return out;
+    }
+
+    function updatePager() {
+      const prev = document.getElementById("btnPagePrev");
+      const next = document.getElementById("btnPageNext");
+      const lab = document.getElementById("pageLabel");
+      if (prev) prev.disabled = galOffset <= 0;
+      if (next) next.disabled = !((galOffset + (PAGE_SIZE || 12)) < galTotal);
+      if (lab) {
+        lab.textContent = galTotal
+          ? `Page ${galPage} / ${galPages} · ${galTotal} captures`
+          : "No captures";
+      }
+    }
+
+    async function loadVisitors() {
+      const el = document.getElementById("visitorStrip");
+      if (!el) return;
+      const day = dayFilter || todayISO();
+      try {
+        const r = await fetch("/api/catalog/day?day=" + encodeURIComponent(day), {
+          cache: "no-store",
+        });
+        if (!r.ok) throw new Error("day");
+        const d = await r.json();
+        const m = d.media || {};
+        const species = (d.species || []).filter((s) => {
+          const n = String(s.species || "").toLowerCase();
+          return n && !/bird-like|spectral|motion|manual|heuristic|yamnet|mechanical|sighting/.test(n);
+        }).slice(0, 10);
+        const bits = [];
+        bits.push(`<span class="vis-stat"><b>${d.total_events || 0}</b> today</span>`);
+        bits.push(`<span class="vis-stat vis-seen"><b>${m.seen ?? 0}</b> seen</span>`);
+        bits.push(`<span class="vis-stat"><b>${m.audio_only ?? 0}</b> heard</span>`);
+        if (!species.length && !(d.total_events > 0)) {
+          el.hidden = true;
+          el.innerHTML = "";
+          return;
+        }
+        el.hidden = false;
+        const chips = species.map((s) => {
+          const name = s.species || "?";
+          const on = galQuery && galQuery.toLowerCase() === name.toLowerCase();
+          return `<button type="button" class="vis-chip${on ? " on" : ""}" data-sp="${esc(name)}">${esc(name)} <b>${s.count}</b></button>`;
+        }).join("");
+        el.innerHTML = bits.join("") + (chips ? `<span class="vis-label">Species</span>${chips}` : "");
+        el.querySelectorAll(".vis-chip").forEach((btn) => {
+          btn.onclick = () => {
+            const sp = btn.dataset.sp || "";
+            galQuery = galQuery === sp ? "" : sp;
+            galOffset = 0;
+            loadGallery();
+            loadVisitors();
+          };
+        });
+      } catch (e) {
+        el.hidden = true;
+      }
+    }
+
+    function updateMediaStats(mc) {
+      const el = document.getElementById("mediaStats");
+      if (!el) return;
+      if (!mc || !(mc.total > 0)) {
+        el.hidden = true;
+        el.innerHTML = "";
+        return;
+      }
+      el.hidden = false;
+      el.innerHTML = `
+        <span><b>${mc.total}</b> total</span>
+        <span class="ms-seen"><b>${mc.seen ?? "—"}</b> seen</span>
+        <span class="ms-heard"><b>${mc.audio_only ?? "—"}</b> heard</span>
+        <span class="ms-vid"><b>${mc.with_video ?? "—"}</b> video</span>
+        <span class="ms-night"><b>${mc.night ?? "—"}</b> night</span>`;
+    }
+
+    async function loadGallery() {
+      const lim = Math.min(24, PAGE_SIZE || 12);
+      // Default day = today so Heard/Seen can page the whole day from catalog
+      const day = dayFilter || todayISO();
+      const q =
+        `?limit=${lim}&offset=${galOffset}&slim=1&source=catalog` +
+        `&day=${encodeURIComponent(day)}` +
+        (kind ? `&kind=${encodeURIComponent(kind)}` : "") +
+        (galQuery ? `&q=${encodeURIComponent(galQuery)}` : "");
+      try {
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 10000);
+        const r = await fetch("/api/gallery" + q, {
+          cache: "no-store",
+          signal: ctrl.signal,
+        });
+        clearTimeout(to);
+        if (!r.ok) throw new Error("gallery " + r.status);
+        const data = await r.json();
+        galleryItems = dedupeGalleryClient(data.items || []);
+        galTotal = Number(data.total || galleryItems.length || 0);
+        galPages = Number(data.pages || 1);
+        galPage = Number(data.page || 1);
+        const g = document.getElementById("gallery");
+        g.innerHTML = "";
+        document.getElementById("galCount").textContent =
+          galTotal ? `(${galleryItems.length} of ${galTotal})` : `(${galleryItems.length})`;
+        updateMediaStats(data.media_counts);
+        updatePager();
+        if (!galleryItems.length) {
+          g.innerHTML = `<p class="empty">No captures for this filter / day.
+            Try <strong>All</strong> or another day. Night blips show under Heard or Night.</p>`;
+          return;
+        }
+        for (const item of galleryItems) g.appendChild(card(item));
+        loadVisitors();
+      } catch (e) {
+        document.getElementById("gallery").innerHTML =
+          `<p class="empty">Gallery unavailable — check Wi‑Fi to http://${location.host}/ (timeout or busy).</p>`;
+        updatePager();
+      }
+    }
+
+    let eventsLoaded = false;
+    async function loadEvents() {
+      try {
+        const r = await fetch("/api/events/log?limit=20", { cache: "no-store" });
+        if (!r.ok) return;
+        const data = await r.json();
+        const box = document.getElementById("eventList");
+        if (!data.items?.length) {
+          box.innerHTML = `<span class="empty">No events logged yet</span>`;
+          return;
+        }
+        box.innerHTML = data.items.map((ev) => {
+          const when = (ev.created || "").replace("T", " ").slice(5, 19);
+          const label = ev.label || ev.type || "event";
+          const hits = (ev.bird_hits || []).slice(0, 1)
+            .map(h => h.species).join("") || (ev.trigger || "");
+          return `<div class="ev" data-wav="${ev.wav || ""}" data-video="${ev.video || ""}">
+            <span>${when}</span>
+            <strong title="${label}">${label}</strong>
+            <span>${hits}</span>
+          </div>`;
+        }).join("");
+        box.querySelectorAll(".ev").forEach((row) => {
+          row.addEventListener("click", () => {
+            const wav = row.dataset.wav;
+            const video = row.dataset.video;
+            const match = galleryItems.find(
+              (it) => (wav && it.wav === wav) || (video && it.video === video)
+            );
+            if (match) openViewer(match);
+            else if (wav) window.open("/api/file?path=" + encodeURIComponent(wav.replace(/^data\//,"")), "_blank");
+          });
+        });
+      } catch (e) { /* ignore */ }
+    }
+
+    document.querySelectorAll(".chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        kind = btn.dataset.kind || "";
+        galOffset = 0;
+        loadGallery();
+      });
+    });
+    document.getElementById("btnRefresh").onclick = () => { galOffset = 0; loadGallery(); };
+    document.getElementById("btnClip").onclick = async () => {
+      const r = await fetch("/api/clip/audio?seconds=10", { method: "POST" });
+      if (r.ok) { galOffset = 0; loadGallery(); }
+      else alert("Clip failed — is the mic buffer full?");
+    };
+    // Day + page controls
+    (function initDayPager() {
+      const dayPick = document.getElementById("dayPick");
+      if (dayPick) {
+        dayPick.value = todayISO();
+        dayFilter = dayPick.value;
+        dayPick.onchange = () => {
+          dayFilter = dayPick.value || todayISO();
+          galOffset = 0;
+          loadGallery();
+        };
+      }
+      const goDay = (delta) => {
+        const cur = (dayPick && dayPick.value) || todayISO();
+        const n = shiftDay(cur, delta);
+        if (dayPick) dayPick.value = n;
+        dayFilter = n;
+        galOffset = 0;
+        loadGallery();
+      };
+      const bp = document.getElementById("btnDayPrev");
+      const bn = document.getElementById("btnDayNext");
+      const bt = document.getElementById("btnDayToday");
+      if (bp) bp.onclick = () => goDay(-1);
+      if (bn) bn.onclick = () => goDay(1);
+      if (bt) bt.onclick = () => {
+        const t = todayISO();
+        if (dayPick) dayPick.value = t;
+        dayFilter = t;
+        galOffset = 0;
+        loadGallery();
+      };
+      const lim = Math.min(24, PAGE_SIZE || 12);
+      const pp = document.getElementById("btnPagePrev");
+      const pn = document.getElementById("btnPageNext");
+      if (pp) pp.onclick = () => {
+        galOffset = Math.max(0, galOffset - lim);
+        loadGallery();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+      if (pn) pn.onclick = () => {
+        if (galOffset + lim < galTotal) {
+          galOffset += lim;
+          loadGallery();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      };
+    })();
+
+    // Show this machine's access URL hint for other house PCs
+    document.getElementById("accessHint").textContent =
+      `Clips + BirdNET/YAMNet · http://${location.host}/`;
+
+    // Persist ?token= for future external secure link (session)
+    try {
+      const u = new URL(location.href);
+      const tok = u.searchParams.get("token");
+      if (tok) {
+        sessionStorage.setItem("bw_token", tok);
+        u.searchParams.delete("token");
+        history.replaceState({}, "", u.pathname + u.search + u.hash);
+      }
+    } catch (e) { /* ignore */ }
+
+    async function loadShareInfo() {
+      try {
+        const r = await fetch("/api/access", { cache: "no-store" });
+        if (!r.ok) return;
+        const a = await r.json();
+        const el = document.getElementById("shareUrl");
+        const note = document.getElementById("shareNote");
+        const ext = document.getElementById("shareExt");
+        if (el) el.textContent = a.lan_url || `http://${location.host}`;
+        if (note) {
+          note.textContent = a.token_configured
+            ? "LAN is open on Wi‑Fi. External access uses the token you configured."
+            : "Open on any home device. Media streams via /api/file (seekable).";
+        }
+        if (ext) {
+          if (a.external_ready) {
+            ext.hidden = false;
+            ext.textContent = `External base: ${a.public_base_url}  ·  append ?token=…`;
+          } else if (a.public_base_url) {
+            ext.hidden = false;
+            ext.textContent = `Public URL set but no access_token yet — set review.access_token in config.`;
+          } else {
+            ext.hidden = false;
+            ext.textContent =
+              "External (later): reverse proxy / Cloudflare Tunnel + access_token in config.yaml";
+          }
+        }
+      } catch (e) {
+        const el = document.getElementById("shareUrl");
+        if (el) el.textContent = `http://${location.host}`;
+      }
+    }
+
+    let _timers = [];
+    function reschedule() {
+      _timers.forEach(clearInterval);
+      _timers = [];
+      const iv = intervals();
+      // Live + status only continuous; gallery slow; no mic; events manual
+      _timers.push(setInterval(tickLive, Math.max(iv.live, 350)));
+      _timers.push(setInterval(tickStatus, iv.status));
+      if (iv.gallery > 0) {
+        _timers.push(setInterval(loadGallery, iv.gallery));
+      }
+    }
+
+    // Events log: only when user opens <details>
+    const eventFeed = document.getElementById("eventFeed");
+    if (eventFeed) {
+      eventFeed.addEventListener("toggle", () => {
+        if (eventFeed.open && !eventsLoaded) {
+          eventsLoaded = true;
+          document.getElementById("eventList").innerHTML =
+            `<span class="empty">loading…</span>`;
+          loadEvents();
+        }
+      });
+    }
+
+    // Deep-links from Summary: /?day=YYYY-MM-DD&kind=heard
+    try {
+      const u = new URL(location.href);
+      const d = u.searchParams.get("day");
+      const k = u.searchParams.get("kind");
+      const qq = u.searchParams.get("q");
+      if (d) {
+        dayFilter = d;
+        const dp = document.getElementById("dayPick");
+        if (dp) dp.value = d;
+      }
+      if (k != null && k !== "") {
+        kind = k;
+        document.querySelectorAll(".chip").forEach((b) => {
+          b.classList.toggle("active", (b.dataset.kind || "") === kind);
+        });
+      }
+      if (qq) galQuery = qq;
+    } catch (e) { /* ignore */ }
+
+    startLive();
+    reschedule();
+    tickStatus();
+    loadGallery();
+    loadShareInfo();
+
+    // Pause all polling when tab hidden
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        _timers.forEach(clearInterval);
+        _timers = [];
+        if (liveMode === "mjpeg") {
+          live.removeAttribute("src");
+        }
+      } else {
+        reschedule();
+        if (showLive && showLive.checked) startLive();
+        loadGallery();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+[package]
+name = "birdwatch-review-lab"
+version = "0.1.0"
+edition = "2021"
+description = "Local desktop review lab for Birdwatch captures (no web server)"
+license = "MIT"
+authors = ["Birdwatch"]
+
+[[bin]]
+name = "birdwatch-review-lab"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+eframe = { version = "0.31", default-features = true, features = ["default_fonts", "glow"] }
+egui = "0.31"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+open = "5"
+rfd = "0.15"
+rodio = { version = "0.20", default-features = true, features = ["symphonia-all"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+walkdir = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

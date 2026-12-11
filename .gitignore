@@ -1,0 +1,15 @@
+# Recordings, catalogs, and generated media stay on the station or the backup drive.
+data/
+logs/
+
+# Local environment and build output
+.venv/
+__pycache__/
+*.py[cod]
+tools/review_lab/target/
+
+# Model weights are large and downloaded separately (see scripts/download_models.py).
+models/
+
+# Built Kinect helper. Rebuild with scripts/build_kinect_grabber.sh.
+scripts/kinect_grabber

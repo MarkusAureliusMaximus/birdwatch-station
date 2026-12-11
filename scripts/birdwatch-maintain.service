@@ -1,0 +1,13 @@
+[Unit]
+Description=Birdwatch nightly maintain (shelf, library, seen flags, vacuum)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/birdwatch
+Environment=PATH=%h/birdwatch/.venv/bin:/usr/bin
+ExecStart=%h/birdwatch/.venv/bin/python %h/birdwatch/scripts/nightly_maintain.py
+Nice=15
+# Avoid competing with live capture peaks
+CPUQuota=150%
+MemoryMax=2G

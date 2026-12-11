@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0e1410" />
+  <title>{{ station }} · Spectrograms</title>
+  <link rel="stylesheet" href="/static/dashboard.css?v=21" />
+  <link rel="stylesheet" href="/static/spectrograms.css?v=1" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="dot on"></span>
+      <div>
+        <h1>{{ station }} · Spectrograms</h1>
+        <div class="sub">Full-scale dual-panel catalog · waveform · Nyquist · bird band</div>
+      </div>
+      <span class="badge" id="countBadge">—</span>
+    </div>
+    <nav class="nav">
+      <a href="/">Clips</a>
+      <a href="/lite">Lite</a>
+      <a class="active" href="/spectrograms">Spectrograms</a>
+      <a href="/summary">Summary</a>
+      <a href="/train">Training</a>
+      <a href="/audio" class="nav-secondary">Mics</a>
+    </nav>
+    <div class="actions">
+      <button type="button" class="ghost" id="btnPrev">← Prev</button>
+      <input type="date" id="dayPick" title="Filter by day" />
+      <button type="button" class="ghost" id="btnNext">Next →</button>
+      <button type="button" id="btnToday">Today</button>
+      <button type="button" class="ghost" id="btnAllDays">All days</button>
+    </div>
+  </header>
+
+  <main class="spec-catalog">
+    <aside class="spec-species" id="speciesList">
+      <h2>Species</h2>
+      <button type="button" class="spec-sp active" data-species="">All</button>
+    </aside>
+    <section class="spec-grid-wrap">
+      <div class="spec-tools">
+        <input type="search" id="specQ" placeholder="Search species / label…" />
+        <span id="pageLabel">Page 1</span>
+      </div>
+      <div id="specGrid" class="spec-grid"></div>
+      <div class="pager">
+        <button type="button" class="ghost" id="btnPagePrev" disabled>← Prev</button>
+        <span id="pageNum">1</span>
+        <button type="button" class="ghost" id="btnPageNext" disabled>Next →</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="specViewer">
+    <div class="viewer-bar">
+      <strong id="specTitle">Spectrogram</strong>
+      <div class="viewer-actions" id="specActions"></div>
+      <form method="dialog"><button value="close">Close</button></form>
+    </div>
+    <div id="specBody" class="spec-viewer-body"></div>
+  </dialog>
+
+  <nav class="mobile-nav" aria-label="Mobile">
+    <a href="/"><span class="ico">◎</span>Clips</a>
+    <a class="active" href="/spectrograms"><span class="ico">∿</span>Specs</a>
+    <a href="/summary"><span class="ico">▤</span>Stats</a>
+    <a href="/train"><span class="ico">★</span>Train</a>
+    <a href="/audio"><span class="ico">♬</span>Mics</a>
+  </nav>
+  <script src="/static/spectrograms.js?v=1"></script>
+</body>
+</html>

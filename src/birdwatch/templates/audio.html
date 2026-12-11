@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0e1410" />
+  <title>{{ station }} · Mics</title>
+  <link rel="stylesheet" href="/static/dashboard.css?v=7" />
+  <link rel="stylesheet" href="/static/audio.css?v=7" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="dot" id="liveDot"></span>
+      <div>
+        <h1>{{ station }} · Mics</h1>
+        <div class="sub">Front jack + Kinect · 80 Hz–24 kHz · waveform · waterfall</div>
+      </div>
+      <span class="badge" id="srBadge">—</span>
+    </div>
+    <nav class="nav">
+      <a href="/">Live</a>
+      <a class="active" href="/audio">Mics</a>
+      <a href="/spectrograms">Spectrograms</a>
+      <a href="/summary">Summary</a>
+      <a href="/train">Training</a>
+    </nav>
+    <div class="actions">
+      <label class="toggle">Listen
+        <input type="checkbox" id="listenToggle" />
+      </label>
+      <label class="toggle">Gain
+        <input type="range" id="gain" min="1" max="16" step="0.5" value="8" />
+        <span id="gainVal">8×</span>
+      </label>
+    </div>
+  </header>
+
+  <main class="audio-layout rich">
+    <section class="levels-panel">
+      <h2>Levels</h2>
+      <div id="mixMeterWrap" class="meters"></div>
+      <h3 class="subh">Channels</h3>
+      <div id="chMeters" class="ch-meters"></div>
+      <div class="meta-row" id="metaRow">buffer — · mix — dB</div>
+      <p class="hint">Outdoor Kinect is quiet — bars use a relative scale so night levels still move. Night blips log when mix rises above the adaptive threshold.</p>
+    </section>
+
+    <section class="spec-panel">
+      <h2>Waveform <small>(mix · last ~50 ms)</small></h2>
+      <canvas id="waveCanvas" class="wave-canvas" width="1100" height="140"></canvas>
+
+      <h2 class="sp">Spectrum <small>(mix · 80 Hz–24 kHz analog Nyquist)</small></h2>
+      <canvas id="specCanvas" class="spec-canvas" width="1100" height="160"></canvas>
+
+      <h2 class="sp">Waterfall <small>(time ↓ · frequency → · peak Hz dashed)</small></h2>
+      <canvas id="mixWaterfall" class="waterfall mix-canvas large" width="1100" height="420"></canvas>
+      <p class="hint">80 Hz–24 kHz (front-jack Nyquist). The 8 kHz line is the Kinect’s hard ceiling. Chirps are short streaks; wind is a low wash; analog hiss is a flat glow above 16 kHz.</p>
+    </section>
+  </main>
+
+  <select id="chSelect" hidden><option value="-1" selected>Mix</option></select>
+  <nav class="mobile-nav" aria-label="Mobile">
+    <a href="/"><span class="ico">◎</span>Live</a>
+    <a class="active" href="/audio"><span class="ico">♬</span>Mics</a>
+    <a href="/summary"><span class="ico">▤</span>Stats</a>
+    <a href="/train"><span class="ico">★</span>Train</a>
+  </nav>
+  <script src="/static/audio.js?v=6"></script>
+</body>
+</html>

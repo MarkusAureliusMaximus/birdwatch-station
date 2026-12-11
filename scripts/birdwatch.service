@@ -1,0 +1,43 @@
+[Unit]
+Description=Birdwatch hummingbird & night bioacoustics station
+Documentation=file://%h/birdwatch/docs/HEADLESS_HOWTO.md
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/birdwatch
+Environment=PATH=%h/.local/bin:/usr/bin
+Environment=LD_LIBRARY_PATH=%h/.local/lib
+# Keep X for Kinect GL even if no monitor is attached (remote LAN dashboard)
+Environment=DISPLAY=:0
+Environment=BIRDWATCH_KINECT_PIPELINE=gl
+# Cap native math libs — fewer threads = less peak RAM during BirdNET/TF
+Environment=OMP_NUM_THREADS=2
+Environment=OPENBLAS_NUM_THREADS=2
+Environment=MKL_NUM_THREADS=2
+Environment=TF_NUM_INTRAOP_THREADS=2
+Environment=TF_NUM_INTEROP_THREADS=1
+Environment=ORT_NUM_THREADS=2
+# Bind all interfaces so other PCs on the home LAN can open the dashboard
+ExecStart=%h/birdwatch/.venv/bin/birdwatch --host 0.0.0.0 --port 8787
+Restart=on-failure
+RestartSec=8
+# Give USB / PipeWire a moment after power-up
+ExecStartPre=/bin/sleep 5
+Nice=5
+# Soft CPU cap so encode storms do not freeze the desktop
+CPUQuota=400%
+# Host has ~15GB usable (14Gi). Old MemoryHigh=6–7G throttled the cgroup and
+# froze Wi‑Fi dashboards under export spikes. App-level shedding still runs earlier.
+MemoryHigh=10G
+MemoryMax=12G
+OOMPolicy=continue
+OOMScoreAdjust=200
+# Default user limit is often 1024; SHM/FD leaks used to hit that and hang HTTP.
+# Fix is still "close FDs"; this is a safety margin.
+# Soft:hard — both must rise or process stays at default soft 1024
+LimitNOFILE=65536:65536
+
+[Install]
+WantedBy=default.target

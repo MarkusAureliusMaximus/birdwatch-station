@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ station }} · Capture Archive</title>
+  <link rel="stylesheet" href="/static/dashboard.css" />
+  <link rel="stylesheet" href="/static/archive.css" />
+</head>
+<body class="archive-body">
+  <header class="top">
+    <div class="brand">
+      <span class="dot on"></span>
+      <div>
+        <h1>{{ station }} · Archive</h1>
+        <div class="sub">All captures · correct tags · local training (no live camera)</div>
+      </div>
+    </div>
+    <div class="stats" id="statsBar">
+      <span id="stEvents">— events</span>
+      <span id="stSpecies">— groups</span>
+      <span id="stTrain">train —</span>
+    </div>
+    <nav class="nav">
+      <a id="liveDashLink" href="/" target="_blank" rel="noopener">Live dashboard ↗</a>
+      <a class="active" href="/">Archive</a>
+    </nav>
+    <div class="actions">
+      <button id="btnExport" class="ghost" title="Export care/ignore JSON">Export training</button>
+      <button id="btnTrain" title="Build local positive/negative JSONL datasets">Run local dataset</button>
+      <button id="btnRefresh" class="ghost">Refresh</button>
+    </div>
+  </header>
+
+  <main class="archive-layout">
+    <aside class="species-panel">
+      <div class="panel-head">
+        <h2>By name</h2>
+        <input id="speciesFilter" type="search" placeholder="Filter groups…" />
+      </div>
+      <div id="speciesList" class="species-list"><span class="empty">loading…</span></div>
+    </aside>
+
+    <section class="browser-panel">
+      <div class="panel-head">
+        <h2>Captures <small id="capCount"></small></h2>
+        <div class="filters">
+          <input id="q" type="search" placeholder="Search species / label…" />
+          <select id="daySel"><option value="">All days</option></select>
+          <select id="kindSel">
+            <option value="">All kinds</option>
+            <option value="bird">bird</option>
+            <option value="human">human</option>
+            <option value="mechanical">mechanical</option>
+            <option value="mammal">mammal</option>
+            <option value="other">other</option>
+          </select>
+          <label class="toggle"><input type="checkbox" id="onlyVideo" /> video</label>
+          <label class="toggle"><input type="checkbox" id="onlyNight" /> night</label>
+        </div>
+      </div>
+      <div id="grid" class="archive-grid"></div>
+      <div class="pager">
+        <button id="btnPrev" class="ghost">← Prev</button>
+        <span id="pageInfo">page 1</span>
+        <button id="btnNext" class="ghost">Next →</button>
+      </div>
+    </section>
+
+    <section class="detail-panel">
+      <div id="detailEmpty" class="empty">Select a capture to play, retag, and train.</div>
+      <div id="detail" class="detail hidden">
+        <h2 id="dTitle">—</h2>
+        <div class="preview" id="dPreview"></div>
+        <div class="form">
+          <label>Species / name
+            <input id="dSpecies" placeholder="Anna's Hummingbird" />
+          </label>
+          <label>Scientific
+            <input id="dSci" placeholder="Calypte anna" />
+          </label>
+          <label>Kind
+            <select id="dKind">
+              <option value="bird">bird</option>
+              <option value="human">human</option>
+              <option value="mechanical">mechanical</option>
+              <option value="mammal">mammal</option>
+              <option value="other">other</option>
+              <option value="review">review / uncertain</option>
+            </select>
+          </label>
+          <label>Tags (comma)
+            <input id="dTags" placeholder="feeder, false-positive, owl, wind" />
+          </label>
+          <label>Notes
+            <textarea id="dNotes" rows="3"></textarea>
+          </label>
+          <div class="care-row">
+            <button type="button" class="care yes" data-care="true">✓ Care (positive train)</button>
+            <button type="button" class="care no" data-care="false">✗ Ignore (negative)</button>
+          </div>
+          <div class="form-actions">
+            <button id="btnSave">Save correction</button>
+            <button id="btnClearCare" class="ghost">Clear care flag</button>
+          </div>
+          <pre id="dMeta" class="dump"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/archive.js?v=2"></script>
+</body>
+</html>
